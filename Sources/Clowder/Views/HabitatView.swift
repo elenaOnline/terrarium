@@ -14,8 +14,10 @@ struct HabitatView: View {
     @Environment(\.palette) private var palette
     @Environment(\.glassOpacity) private var glassOpacity
 
-    /// Grid columns the environment spans (also the tiles-per-row). 1 → small, up to 5 → wide slab.
-    static func columns(_ count: Int) -> Int { min(5, max(1, Int(ceil(sqrt(Double(count)))))) }
+    /// Grid columns the environment spans (also the tiles-per-row): one column per agent, capped at
+    /// 5 and floored at 1, so 1–5 agents are always a single row and larger environments grow in rows
+    /// instead of getting artificially wider or squarer.
+    static func columns(_ count: Int) -> Int { max(1, min(5, count)) }
     private var cols: Int { Self.columns(env.count) }
 
     private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: TerraGeometry.envRadius, style: .continuous) }

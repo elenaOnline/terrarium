@@ -123,6 +123,8 @@ private struct PaletteKey: EnvironmentKey {
 /// Injected once at the board root and read where glass/dither is drawn, so the sliders are live.
 private struct DitherOpacityKey: EnvironmentKey { static let defaultValue: Double = 0.42 }
 private struct GlassOpacityKey: EnvironmentKey { static let defaultValue: Double = 1.0 }
+private struct DitherBlurKey: EnvironmentKey { static let defaultValue: Double = 0 }
+private struct DitherGrainKey: EnvironmentKey { static let defaultValue: Double = 2 }
 extension EnvironmentValues {
     var palette: Palette {
         get { self[PaletteKey.self] }
@@ -138,6 +140,8 @@ extension EnvironmentValues {
         get { self[GlassOpacityKey.self] }
         set { self[GlassOpacityKey.self] = newValue }
     }
+    var ditherBlur: Double { get { self[DitherBlurKey.self] } set { self[DitherBlurKey.self] = newValue } }
+    var ditherGrain: Double { get { self[DitherGrainKey.self] } set { self[DitherGrainKey.self] = newValue } }
 }
 
 extension Color {

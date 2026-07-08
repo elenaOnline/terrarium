@@ -9,13 +9,20 @@ enum DitherTexture {
     static let bandHeightPt: CGFloat = 460   // taller so multi-row panels stay textured, not half-empty
 
     private static var cache: [String: Image] = [:]
+    private static var order: [String] = []          // insertion order, for eviction
+    private static let cacheCap = 24                  // ~6 tints × 2 schemes × ~2 grains; ~1.8MB/entry → ≤~43MB transient, settles ~11MB
     private static let lock = NSLock()
 
-    static func band(for tint: EnvTint, dark: Bool) -> Image {
-        let key = "\(tint.rawValue)-\(dark)"
+    static func band(for tint: EnvTint, dark: Bool, cell: Int) -> Image {
+        let key = "\(tint.rawValue)-\(dark)-\(cell)"
         lock.lock(); if let c = cache[key] { lock.unlock(); return c }; lock.unlock()
-        let img = Image(nsImage: render(tint: tint, dark: dark))
-        lock.lock(); cache[key] = img; lock.unlock()
+        let img = Image(nsImage: render(tint: tint, dark: dark, cell: cell))
+        lock.lock()
+        if cache[key] == nil {                          // re-check: another thread may have raced
+            cache[key] = img; order.append(key)
+            while order.count > cacheCap { cache.removeValue(forKey: order.removeFirst()) }
+        }
+        lock.unlock()
         return img
     }
 
@@ -27,9 +34,8 @@ enum DitherTexture {
         [15, 47, 7, 39, 13, 45, 5, 37], [63, 31, 55, 23, 61, 29, 53, 21]
     ]
 
-    private static func render(tint: EnvTint, dark: Bool) -> NSImage {
+    private static func render(tint: EnvTint, dark: Bool, cell: Int) -> NSImage {
         let scale = 2                              // @2x device pixels
-        let cell = 3                               // 3 device px = 1.5pt cells
         let w = Int(bandWidthPt) * scale, h = Int(bandHeightPt) * scale
         let cols = w / cell, rows = h / cell
         let fadeEndPt = 430.0                      // fade to ~0 near the bottom of the taller band
@@ -70,12 +76,16 @@ struct DitherBand: View {
     let width: CGFloat
     @Environment(\.colorScheme) private var scheme
     @Environment(\.ditherOpacity) private var ditherOpacity
+    @Environment(\.ditherBlur) private var ditherBlur
+    @Environment(\.ditherGrain) private var ditherGrain
 
     var body: some View {
-        DitherTexture.band(for: tint, dark: scheme == .dark)
+        let cell = min(6, max(2, Int(ditherGrain.rounded()) + 1))   // grain 1…5 → cell 2…6; grain 2 → 3 (today)
+        DitherTexture.band(for: tint, dark: scheme == .dark, cell: cell)
             .resizable(resizingMode: .tile)
             .interpolation(.none)
             .frame(width: max(1, width), height: DitherTexture.bandHeightPt, alignment: .top)
+            .blur(radius: ditherBlur * 4)      // 0 default = crisp (no-op); 1 → 4pt radius. Cheap, no re-render.
             .opacity(ditherOpacity)   // live 0…100% dial
             .allowsHitTesting(false)
     }

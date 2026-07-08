@@ -73,6 +73,8 @@ struct BoardView: View {
         .environment(\.palette, palette)
         .environment(\.ditherOpacity, store.ditherOpacity)
         .environment(\.glassOpacity, store.glassOpacity)
+        .environment(\.ditherBlur, store.ditherBlur)
+        .environment(\.ditherGrain, store.ditherGrain)
         .frame(minWidth: 520, minHeight: 460)
         .preferredColorScheme(forcedScheme)
     }
@@ -155,6 +157,8 @@ struct BoardView: View {
             VStack(alignment: .leading, spacing: 16) {
                 Text("Appearance").font(TerrariumFonts.redactionName(15)).foregroundStyle(palette.ink)
                 opacityRow("Dither", value: $store.ditherOpacity)
+                opacityRow("Dither blur", value: $store.ditherBlur)
+                sizeRow("Dither size", value: $store.ditherGrain)
                 opacityRow("Glass", value: $store.glassOpacity)
             }
             .padding(18).frame(width: 250)
@@ -170,6 +174,17 @@ struct BoardView: View {
                     .font(TerrariumFonts.mono(11)).foregroundStyle(palette.faint)
             }
             Slider(value: value, in: 0...1).tint(palette.indigo)
+        }
+    }
+
+    private func sizeRow(_ label: String, value: Binding<Double>) -> some View {
+        VStack(alignment: .leading, spacing: 5) {
+            HStack {
+                Text(label).font(TerrariumFonts.mono(11)).foregroundStyle(palette.graphite)
+                Spacer()
+                Text("\(Int(value.wrappedValue.rounded()))").font(TerrariumFonts.mono(11)).foregroundStyle(palette.faint)
+            }
+            Slider(value: value, in: 1...5, step: 1).tint(palette.indigo)
         }
     }
 
@@ -208,6 +223,7 @@ struct BoardView: View {
                                 Text(Pretty.shortPath(group.key, keep: 2))
                                     .font(TerrariumFonts.mono(11))
                                     .foregroundStyle(palette.faint)
+                                    .lineLimit(1).truncationMode(.middle)
                                     .padding(.leading, 2)
                                 GridPackLayout {
                                     ForEach(group.envs) { env in environmentView(env, now: now) }

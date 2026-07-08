@@ -27,6 +27,10 @@ final class AgentStore: ObservableObject {
     @Published var glassOpacity: Double = 1.0 {
         didSet { persist(glassOpacity, "glassOpacity") }
     }
+    /// Blur (0…1, mapped to 0…4pt radius) softening the dither band. Live, no texture re-render. Persisted.
+    @Published var ditherBlur: Double = 0 { didSet { persist(ditherBlur, "ditherBlur") } }
+    /// Dither grain (1…5 → device-px cell 2…6; default 2 == today's 3px). Re-renders the cached texture. Persisted.
+    @Published var ditherGrain: Double = 2 { didSet { persist(ditherGrain, "ditherGrain") } }
     /// When on, hide Claudes with no activity inside the lookback window — even inside a live
     /// environment — and tuck away the fully-asleep drawer. Persisted.
     @Published var hideStaleSleepers: Bool = false {
@@ -47,6 +51,8 @@ final class AgentStore: ObservableObject {
         if savedDays >= 1 { sleepLookbackDays = savedDays }
         if d.object(forKey: "ditherOpacity") != nil { ditherOpacity = d.double(forKey: "ditherOpacity") }
         if d.object(forKey: "glassOpacity") != nil { glassOpacity = d.double(forKey: "glassOpacity") }
+        if d.object(forKey: "ditherBlur") != nil { ditherBlur = d.double(forKey: "ditherBlur") }
+        if d.object(forKey: "ditherGrain") != nil { ditherGrain = d.double(forKey: "ditherGrain") }
         hideStaleSleepers = d.bool(forKey: "hideStaleSleepers")
         if let saved = d.stringArray(forKey: "collapsedEnvs") { collapsedEnvs = Set(saved) }
         didLoad = true

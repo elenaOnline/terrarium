@@ -74,27 +74,36 @@ enum TerrariumFonts {
 
     static var monoIsPixel: Bool { NSFont(name: monoPS, size: 12) != nil }
     static var serifAvailable: Bool { NSFont(name: serifPS, size: 12) != nil }
+
+    /// A mono face that DOES contain ∅ (U+2205) and ∪ (U+222A) to render just those two glyphs inside the
+    /// otherwise-Departure critter face (Departure Mono lacks them). Menlo ships on every macOS and passes the
+    /// CTFontGetGlyphsForCharacters probe for both (verified); SF Mono / .monospacedSystemFont do not.
+    static let faceGlyphPS = "Menlo-Regular"
+    static func faceGlyphNSFont(_ size: CGFloat) -> NSFont? { NSFont(name: faceGlyphPS, size: size) }
+    static func faceGlyphFont(_ size: CGFloat) -> Font? {
+        NSFont(name: faceGlyphPS, size: size) != nil ? .custom(faceGlyphPS, fixedSize: size) : nil
+    }
 }
 
-/// The ASCII faces, resolved once against the critter font's glyph coverage.
-/// If the font lacks ∅ (U+2205) / ∪ (U+222A) — as Departure Mono does — fall back to ø / u
-/// (per the design brief); otherwise use the real set-theory glyphs.
+/// The ASCII faces, resolved once against the glyph-substitution font's coverage (see `faceGlyphPS`).
+/// If that font lacks ∅ (U+2205) / ∪ (U+222A) fall back to ø / u (per the design brief); otherwise
+/// use the real set-theory glyphs, drawn in the glyph font while the rest of the face stays Departure.
 enum FaceGlyphs {
     static let empty: String = supportsMathGlyphs ? "∅" : "ø"
     static let union: String = supportsMathGlyphs ? "∪" : "u"
 
-    /// Awake `{∅∪∅}`, asleep `{-.-}`, done keeps awake, child head `{∅,∅}`.
-    static var awake: String { "{\(empty)\(union)\(empty)}" }
+    /// Asleep face `{-.-}` (no math glyphs). The awake `{∅∪∅}` and child `{∅,∅}` faces are
+    /// composed per-segment in CritterView (Menlo ∅/∪ over Departure braces), so only the
+    /// sleeping face lives here as a plain string.
     static var asleep: String { "{-.-}" }
-    static var child: String { "{\(empty),\(empty)}" }
 
     static let supportsMathGlyphs: Bool = {
-        let font = TerrariumFonts.critterNSFont(12) as CTFont
+        guard let font = TerrariumFonts.faceGlyphNSFont(12) else { return false }
+        let ct = font as CTFont
         for scalar: UnicodeScalar in ["\u{2205}", "\u{222A}"] {
             var chars = Array(String(scalar).utf16)
             var glyphs = [CGGlyph](repeating: 0, count: chars.count)
-            let ok = CTFontGetGlyphsForCharacters(font, &chars, &glyphs, chars.count)
-            if !ok || glyphs.contains(0) { return false }
+            if !CTFontGetGlyphsForCharacters(ct, &chars, &glyphs, chars.count) || glyphs.contains(0) { return false }
         }
         return true
     }()
