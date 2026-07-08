@@ -1,0 +1,13 @@
+# Swift Package Manager build output
+.build/
+*.xcodeproj
+.swiftpm/
+
+# Built application bundle (produced by ./bundle.sh)
+Terrarium.app/
+
+# Raw Claude Design export — kept local; contains unrelated/private design context
+design/terrarium-mockup/
+
+# macOS
+.DS_Store
