@@ -11,21 +11,59 @@ enum Bounce {
 }
 
 /// A Claude — three monospace lines: spark antenna, math face, `|_|` body, all one colour.
-/// Blinks awake; sleeps when idle; running critters bob gently (reduce-motion gated).
+///
+/// Pure function of an injected clock `time` (seconds, typically `.timeIntervalSinceReferenceDate`
+/// from a shared per-tile `TimelineView`) plus the stable `seed`. `time == nil` — or reduce-motion —
+/// means static/neutral: open eyes for awake statuses, the sleeping face for `.asleep`, zero offset,
+/// unit scale. There is no owned `@State`; the caller (`AgentTileView`) decides whether a clock runs.
 struct CritterView: View {
     let status: AgentStatus
     let color: Color
     var ink: Color? = nil   // accepted for call-site compatibility; the critter is drawn one colour
     var scale: CGFloat = 1
     var seed: Int = 0
+    var time: Double? = nil
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var blinking = false
-    @State private var bob = false
 
-    private var blinkEnabled: Bool { !reduceMotion && status != .asleep }
-    private var bobEnabled: Bool { !reduceMotion && status == .running }
-    private var bobPhase: Double { Double(seed % 7) * 0.18 }   // 0…~1.1s stagger
+    /// Stable per-critter phase fraction in [0, 1) derived from the seed.
+    private var phase01: Double { Double(seed % 1000) / 1000 }
+
+    private struct Motion { var offsetY: CGFloat = 0; var scaleX: CGFloat = 1; var scaleY: CGFloat = 1 }
+
+    /// Breathing bob + area-conserving squash/stretch, anchored bottom. Neutral when there is no
+    /// clock, under reduce-motion, or while asleep.
+    private var motion: Motion {
+        guard let t = time, !reduceMotion else { return Motion() }
+        switch status {
+        case .running:
+            let period = 2.0 + Double(seed % 5) * 0.1              // 2.0…2.4s
+            let theta = 2 * Double.pi * (t / period + phase01)
+            let amplitude = 2.75 * scale                             // ~2.5–3pt
+            let k = 0.035                                            // ~3.5% squash/stretch
+            let s = sin(theta)
+            return Motion(offsetY: CGFloat(-amplitude * s), scaleX: 1 - k * s, scaleY: 1 + k * s)
+        case .done:
+            let period = 3.2                                         // slower, settled breath
+            let theta = 2 * Double.pi * (t / period + phase01)
+            let amplitude = 1.4 * scale                              // ~half amplitude
+            let k = 0.0175
+            let s = sin(theta)
+            return Motion(offsetY: CGFloat(-amplitude * s), scaleX: 1 - k * s, scaleY: 1 + k * s)
+        case .asleep:
+            return Motion()
+        }
+    }
+
+    /// Deterministic blink: a ~140ms window recurring on a seed-varied 3.5–7s period. False whenever
+    /// there is no clock, under reduce-motion, or while asleep (the sleeping face never blinks).
+    private var blinking: Bool {
+        guard let t = time, !reduceMotion, status != .asleep else { return false }
+        let period = 3.5 + Double(seed % 36) / 10.0                  // 3.5…7.0s
+        let offset = phase01 * period
+        let localPhase = (t + offset).truncatingRemainder(dividingBy: period)
+        return localPhase < 0.14
+    }
 
     /// Compose the face line from mixed fonts: ∅/∪ drawn in the glyph font (Menlo), everything
     /// else in the base critter font (Departure Mono). When `supportsMathGlyphs` is false, glyph
@@ -45,71 +83,92 @@ struct CritterView: View {
         let antenna = Text(" \\*/\n").font(base)
         let face = faceText(base: base, glyph: glyph)
         let bodyLine = Text("\n |_|").font(base)
+        let m = motion
         return Text("\(antenna)\(face)\(bodyLine)")
             .lineSpacing(1)
             .multilineTextAlignment(.center)
             .foregroundStyle(color.opacity(status.opacity))
             .fixedSize()
-            .offset(y: bob && bobEnabled ? -2.5 * scale : 0)
+            .scaleEffect(x: m.scaleX, y: m.scaleY, anchor: .bottom)
+            .offset(y: m.offsetY)
             .accessibilityHidden(true)
-            .task(id: blinkEnabled) { await blinkLoop() }
-            .onChange(of: bobEnabled, initial: true) { _, on in
-                if on {
-                    withAnimation(.easeInOut(duration: 1.8).repeatForever(autoreverses: true).delay(bobPhase)) { bob = true }
-                } else {
-                    withAnimation(.easeOut(duration: 0.3)) { bob = false }
-                }
-            }
-    }
-
-    private func blinkLoop() async {
-        guard blinkEnabled else { return }
-        while !Task.isCancelled {
-            try? await Task.sleep(for: .seconds(Double.random(in: 3.5...7)))
-            guard !Task.isCancelled else { return }
-            blinking = true
-            try? await Task.sleep(for: .milliseconds(140))
-            blinking = false
-        }
     }
 }
 
-/// A child (sub-agent): head only, ~⅔ scale, reduced opacity — clustered beneath a parent.
-/// Hops gently, staggered per-child by seed (reduce-motion gated).
+/// A child (sub-agent): a whole little standing character at ~0.58 scale and ~0.75 opacity, drawn
+/// the same critter colour — a single-prong cowlick antenna, a rounder wide-eyed parenthesis face
+/// (no mouth, no blink), and a slim body line so it visibly stands. Pure function of an injected
+/// clock `time`; `nil` (or reduce-motion) renders statically at rest.
 struct ChildHead: View {
     let color: Color
     var scale: CGFloat = 1
     var seed: Int = 0
+    var time: Double? = nil
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var hop = false
 
-    private var hopHeight: CGFloat { (5 + CGFloat(seed % 3)) * scale }   // 5–7pt, varied
-    private var hopPeriod: Double  { 0.9 + Double(seed % 5) * 0.12 }     // 0.9–1.4s, varied
-    private var hopPhase: Double   { Double(seed % 7) * 0.13 }          // stagger
+    static let childScale: CGFloat = 0.58
+
+    private var phase01: Double { Double(seed % 1000) / 1000 }
+    private var s: CGFloat { Self.childScale * scale }
+
+    private struct Motion { var offsetX: CGFloat = 0; var offsetY: CGFloat = 0; var scaleX: CGFloat = 1; var scaleY: CGFloat = 1 }
+
+    /// Childlike hop: a parabolic launch over the first half of a seed-varied 1.2–1.6s cycle, a rest
+    /// for the remainder, a brief landing squash right at touchdown, and a small clamped horizontal
+    /// wander. Neutral (grounded, no wander) when there is no clock or under reduce-motion.
+    private var motion: Motion {
+        guard let t = time, !reduceMotion else { return Motion() }
+        let cycle = 1.2 + Double(seed % 5) * 0.1                     // 1.2…1.6s
+        let localT = (t + phase01 * cycle).truncatingRemainder(dividingBy: cycle)
+        let f = localT / cycle                                      // 0…1
+
+        var offsetY: CGFloat = 0
+        var scaleX: CGFloat = 1, scaleY: CGFloat = 1
+        let hMax = (5 + CGFloat(seed % 3)) * s                       // 5–7pt * childScale
+        if f < 0.5 {
+            let p = f / 0.5
+            offsetY = -hMax * 4 * CGFloat(p * (1 - p))                // parabola, peak at p = 0.5
+        } else {
+            let landWindow = 0.08
+            let restFrac = f - 0.5
+            if restFrac < landWindow {
+                let decay = 1 - restFrac / landWindow                 // 1 at touchdown → 0
+                scaleY = 1 - 0.1 * decay
+                scaleX = 1 + 0.1 * decay
+            }
+        }
+
+        let wMax = 2.5 * s                                            // ~2–3pt wander
+        let cw = 3.0
+        let rawX = wMax * CGFloat(sin(2 * Double.pi * (t / cw + phase01)))
+        let offsetX = max(-wMax, min(wMax, rawX))                     // clamped, never crowds a neighbour
+
+        return Motion(offsetX: offsetX, offsetY: offsetY, scaleX: scaleX, scaleY: scaleY)
+    }
 
     private var childFace: Text {
-        let base = TerrariumFonts.mono(11 * scale)
-        let glyph = FaceGlyphs.supportsMathGlyphs ? (TerrariumFonts.faceGlyphFont(11 * scale) ?? base) : base
+        let base = TerrariumFonts.mono(15 * s)
+        let glyph = FaceGlyphs.supportsMathGlyphs ? (TerrariumFonts.faceGlyphFont(15 * s) ?? base) : base
         let e = FaceGlyphs.empty
-        func b(_ s: String) -> Text { Text(s).font(base) }
-        func g(_ s: String) -> Text { Text(s).font(glyph) }
-        return Text("\(b("{"))\(g(e))\(b(","))\(g(e))\(b("}"))")
+        func b(_ str: String) -> Text { Text(str).font(base) }
+        func g(_ str: String) -> Text { Text(str).font(glyph) }
+        let antennaLine = b("  *\n")                                  // single-prong cowlick, offset to one side
+        let faceLine = Text("\(b("("))\(g(e))\(b(" "))\(g(e))\(b(")"))")   // ( ∅ ∅ ) — wide-eyed, no mouth
+        let bodyLine = b("\n.-.")                                     // slim stance, narrower than |_|
+        return Text("\(antennaLine)\(faceLine)\(bodyLine)")
     }
 
     var body: some View {
+        let m = motion
         childFace
+            .lineSpacing(1)
+            .multilineTextAlignment(.center)
             .foregroundStyle(color.opacity(0.75))
-            .offset(y: reduceMotion ? 0 : (hop ? -hopHeight : 0))
             .fixedSize()
+            .scaleEffect(x: m.scaleX, y: m.scaleY, anchor: .bottom)
+            .offset(x: m.offsetX, y: m.offsetY)
             .accessibilityHidden(true)
-            .onChange(of: reduceMotion, initial: true) { _, reduced in
-                if reduced {
-                    withAnimation(.easeOut(duration: 0.3)) { hop = false }
-                } else {
-                    withAnimation(.easeInOut(duration: hopPeriod).repeatForever(autoreverses: true).delay(hopPhase)) { hop = true }
-                }
-            }
     }
 }
 

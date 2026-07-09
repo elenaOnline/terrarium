@@ -120,7 +120,7 @@ struct Habitat: Identifiable, Hashable, Sendable {
 }
 
 /// The full snapshot the UI renders.
-struct Terrarium: Sendable {
+struct Terrarium: Sendable, Equatable {
     var environments: [Habitat]
     var scannedAt: Date
 
@@ -130,4 +130,13 @@ struct Terrarium: Sendable {
     var isEmpty: Bool { environments.isEmpty }
 
     static let empty = Terrarium(environments: [], scannedAt: .distantPast)
+
+    /// Deliberately ignores `scannedAt`: two idle scans produce byte-identical `environments` but a
+    /// fresh timestamp each time, and it's exactly that timestamp we want to ignore so an idle board
+    /// stops republishing. A *running* agent's `lastActivity`/`recentFiles`/`subagents` genuinely
+    /// change between scans and those fields live inside `environments`, so equality correctly fails
+    /// and the publish still proceeds. Only byte-identical idle scans are suppressed.
+    static func == (lhs: Terrarium, rhs: Terrarium) -> Bool {
+        lhs.environments == rhs.environments
+    }
 }
