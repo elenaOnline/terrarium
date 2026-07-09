@@ -81,12 +81,24 @@ struct DitherBand: View {
 
     var body: some View {
         let cell = min(6, max(2, Int(ditherGrain.rounded()) + 1))   // grain 1…5 → cell 2…6; grain 2 → 3 (today)
-        DitherTexture.band(for: tint, dark: scheme == .dark, cell: cell)
+        band(cell: cell)
+            .opacity(ditherOpacity)   // live 0…100% dial
+            .allowsHitTesting(false)
+    }
+
+    // Branches so a blur modifier is only ever in the tree when ditherBlur > 0 — at the default of 0,
+    // `.blur(radius: 0)` still allocates a live offscreen pass, so this avoids it entirely rather than
+    // relying on the compositor to no-op a zero-radius blur.
+    @ViewBuilder
+    private func band(cell: Int) -> some View {
+        let tiled = DitherTexture.band(for: tint, dark: scheme == .dark, cell: cell)
             .resizable(resizingMode: .tile)
             .interpolation(.none)
             .frame(width: max(1, width), height: DitherTexture.bandHeightPt, alignment: .top)
-            .blur(radius: ditherBlur * 4)      // 0 default = crisp (no-op); 1 → 4pt radius. Cheap, no re-render.
-            .opacity(ditherOpacity)   // live 0…100% dial
-            .allowsHitTesting(false)
+        if ditherBlur > 0 {
+            tiled.blur(radius: ditherBlur * 4)   // 1 → 4pt radius, exactly as before
+        } else {
+            tiled
+        }
     }
 }
