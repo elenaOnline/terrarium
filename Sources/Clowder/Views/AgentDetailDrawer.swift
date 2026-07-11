@@ -56,7 +56,13 @@ struct AgentDetailDrawer: View {
                 VStack(alignment: .leading, spacing: 18) {
                     taskSection(agent)
                     locationSection(agent)
-                    if agent.isRunning { runtimeSection(agent) }
+                    // Show runtime whenever there's model/effort to show — not only when running.
+                    // Claude only knows model/effort for a live process (so idle Claude still hides it),
+                    // but Codex reads them from turn_context and they persist while idle, so an idle
+                    // Codex agent still surfaces its model/effort here (equivalence with the popover/CLI).
+                    if agent.isRunning || agent.prettyModel != nil || agent.prettyEffort != nil {
+                        runtimeSection(agent)
+                    }
                     recentFilesSection(agent)
                     helpersSection(agent)
                     footer(agent)
@@ -75,7 +81,7 @@ struct AgentDetailDrawer: View {
         let status = AgentStatus.of(agent, now: now)
         VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .top, spacing: 12) {
-                CritterView(status: status, color: palette.critter(for: tint), seed: Bounce.seed(agent.sessionId))
+                CritterView(status: status, color: palette.critter(for: tint), seed: Bounce.seed(agent.sessionId), provider: agent.provider)
                     .frame(width: 54, height: 54)
                 VStack(alignment: .leading, spacing: 4) {
                     Text(agent.displayName)
@@ -94,16 +100,21 @@ struct AgentDetailDrawer: View {
                                 .font(TerrariumFonts.mono(9))
                         }
                         .foregroundStyle(palette.faint)
+                        Text(agent.provider.noun.lowercased())
+                            .font(TerrariumFonts.mono(9))
+                            .foregroundStyle(palette.faint)
                     }
                 }
                 Spacer(minLength: 0)
                 closeButton
             }
-            if agent.isRunning {
+            if agent.isRunning || agent.provider == .codex {
                 Button { AgentActions.open(agent, openURL: openURL) } label: {
                     HStack(spacing: 6) {
-                        Image(systemName: "arrow.up.forward.app.fill").font(.system(size: 11))
-                        Text("Open in Claude").font(TerrariumFonts.mono(12))
+                        Image(systemName: agent.provider == .claude ? "arrow.up.forward.app.fill" : "folder.fill")
+                            .font(.system(size: 11))
+                        Text(agent.provider == .claude ? "Open in Claude" : "Reveal Folder in Finder")
+                            .font(TerrariumFonts.mono(12))
                     }
                     .foregroundStyle(.white)
                     .padding(.horizontal, 12).padding(.vertical, 7)
@@ -257,7 +268,7 @@ struct AgentDetailDrawer: View {
                 VStack(alignment: .leading, spacing: 9) {
                     ForEach(Array(agent.subagents.enumerated()), id: \.offset) { _, sub in
                         HStack(spacing: 8) {
-                            ChildHead(color: palette.critter(for: tint), seed: Bounce.seed(sub.id))
+                            ChildHead(color: palette.critter(for: tint), seed: Bounce.seed(sub.id), provider: sub.provider)
                                 .frame(width: 20, height: 20)
                             VStack(alignment: .leading, spacing: 1) {
                                 Text(sub.label ?? "helper").font(TerrariumFonts.mono(11)).foregroundStyle(palette.ink)
@@ -278,7 +289,7 @@ struct AgentDetailDrawer: View {
     @ViewBuilder
     private func footer(_ agent: Agent) -> some View {
         HStack(spacing: 6) {
-            Text(agent.sessionId)
+            Text(agent.displaySessionId)
                 .font(TerrariumFonts.mono(9)).foregroundStyle(palette.faint)
                 .lineLimit(1).truncationMode(.middle)
             Button { AgentActions.copy(agent.sessionId) } label: {
@@ -291,10 +302,11 @@ struct AgentDetailDrawer: View {
     // MARK: moved-on empty state
 
     private var movedOn: some View {
-        VStack(spacing: 10) {
+        let provider = AgentProvider.from(id: store.selectedAgentID ?? "")
+        return VStack(spacing: 10) {
             Spacer(minLength: 30)
-            CritterView(status: .asleep, color: palette.faint, scale: 1.2)
-            Text("This Claude has moved on.")
+            CritterView(status: .asleep, color: palette.faint, scale: 1.2, provider: provider)
+            Text("This \(provider.noun) has moved on.")
                 .font(TerrariumFonts.serif(15)).foregroundStyle(palette.ink)
             Text("It'll reappear here if it comes back.")
                 .font(TerrariumFonts.mono(11)).foregroundStyle(palette.faint)

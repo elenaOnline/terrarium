@@ -3,9 +3,24 @@ import Foundation
 /// Small display-formatting helpers, kept UI-free so `--scan` can use them too.
 enum Pretty {
     /// "claude-opus-4-8" -> "Opus 4.8", "claude-sonnet-5" -> "Sonnet 5", "default" -> "Default".
+    /// Also prettifies Codex model ids: "gpt-5.5" -> "GPT-5.5", "gpt-5.6-sol" -> "GPT-5.6 Sol",
+    /// "gpt-5.3-codex" -> "GPT-5.3 Codex".
     static func model(_ raw: String?) -> String? {
         guard var s = raw, !s.isEmpty else { return nil }
         if s == "default" { return "Default" }
+        if s.hasPrefix("gpt-") {
+            var rest = String(s.dropFirst("gpt-".count))
+            // Drop a trailing date stamp like "-20251001", same convention Claude ids use.
+            if let r = rest.range(of: #"-\d{6,}$"#, options: .regularExpression) {
+                rest.removeSubrange(r)
+            }
+            let parts = rest.split(separator: "-").map(String.init)
+            guard let version = parts.first, !version.isEmpty else { return "GPT" }
+            let suffix = parts.dropFirst()
+                .map { $0.prefix(1).uppercased() + $0.dropFirst() }
+                .joined(separator: " ")
+            return suffix.isEmpty ? "GPT-\(version)" : "GPT-\(version) \(suffix)"
+        }
         if s.hasPrefix("claude-") { s.removeFirst("claude-".count) }
         // Drop trailing date stamp like "-20251001".
         if let r = s.range(of: #"-\d{6,}$"#, options: .regularExpression) {
@@ -20,6 +35,7 @@ enum Pretty {
     }
 
     /// Effort token -> nicely capitalized ("xhigh" -> "Xhigh", "max" -> "Max"). nil for empty/none.
+    /// Shared with Codex as-is: its verified tokens ("high", "medium", "xhigh") already capitalize correctly.
     static func effort(_ raw: String?) -> String? {
         guard let s = raw, !s.isEmpty, s != "none" else { return nil }
         if s == "xhigh" { return "XHigh" }

@@ -23,7 +23,7 @@ struct TerrariumMenuBar: View {
             }
 
             if runningEnvs.isEmpty {
-                Text("No Claudes are out right now.")
+                Text("No agents are out right now.")
                     .font(TerrariumFonts.mono(11)).foregroundStyle(palette.graphite).padding(.vertical, 4)
             } else {
                 ForEach(runningEnvs) { env in
@@ -55,7 +55,7 @@ struct TerrariumMenuBar: View {
 
     private func row(_ agent: Agent, env: Habitat) -> some View {
         HStack(spacing: 8) {
-            CritterRowGlyph(color: palette.critter(for: env.tint))
+            CritterRowGlyph(color: palette.critter(for: env.tint), provider: agent.provider)
             Text(agent.displayName).font(TerrariumFonts.mono(11)).foregroundStyle(palette.ink).lineLimit(1)
             Spacer()
             Circle().fill(palette.running).frame(width: 6, height: 6)

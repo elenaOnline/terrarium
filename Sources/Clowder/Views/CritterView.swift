@@ -23,6 +23,7 @@ struct CritterView: View {
     var scale: CGFloat = 1
     var seed: Int = 0
     var time: Double? = nil
+    var provider: AgentProvider = .claude
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -77,12 +78,34 @@ struct CritterView: View {
         return Text("\(b("{"))\(g(e))\(g(u))\(g(e))\(b("}"))")            // {∅∪∅}
     }
 
+    /// Codex face: every glyph is native to the base critter font (Departure Mono verified via
+    /// `CodexGlyphs`), so — unlike Claude's mixed-Menlo `faceText` — this is a single base-font
+    /// `Text` with no glyph-font composition. Awake `⟨∂≈∂⟩`, blinking `⟨-≈-⟩`, asleep `⟨-∞-⟩`
+    /// (infinity snore-loop; the sleeping face never blinks).
+    private func codexFace(base: Font) -> Text {
+        let lb = CodexGlyphs.lb, rb = CodexGlyphs.rb
+        if status.usesSleepingFace { return Text("\(lb)-\(CodexGlyphs.sleepMouth)-\(rb)").font(base) }
+        if blinking { return Text("\(lb)-\(CodexGlyphs.mouth)-\(rb)").font(base) }
+        let eye = CodexGlyphs.eye
+        return Text("\(lb)\(eye)\(CodexGlyphs.mouth)\(eye)\(rb)").font(base)
+    }
+
     var body: some View {
         let base = TerrariumFonts.mono(15 * scale)
-        let glyph = FaceGlyphs.supportsMathGlyphs ? (TerrariumFonts.faceGlyphFont(15 * scale) ?? base) : base
-        let antenna = Text(" \\*/\n").font(base)
-        let face = faceText(base: base, glyph: glyph)
-        let bodyLine = Text("\n |_|").font(base)
+        let antenna: Text
+        let face: Text
+        let bodyLine: Text
+        switch provider {
+        case .claude:
+            let glyph = FaceGlyphs.supportsMathGlyphs ? (TerrariumFonts.faceGlyphFont(15 * scale) ?? base) : base
+            antenna = Text(" \\*/\n").font(base)                          // spark
+            face = faceText(base: base, glyph: glyph)
+            bodyLine = Text("\n |_|").font(base)                          // upright feet
+        case .codex:
+            antenna = Text("~*~\n").font(base)                            // wavy-armed spark
+            face = codexFace(base: base)
+            bodyLine = Text("\n/_\\").font(base)                          // splayed feet
+        }
         let m = motion
         return Text("\(antenna)\(face)\(bodyLine)")
             .lineSpacing(1)
@@ -104,6 +127,7 @@ struct ChildHead: View {
     var scale: CGFloat = 1
     var seed: Int = 0
     var time: Double? = nil
+    var provider: AgentProvider = .claude
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -159,9 +183,21 @@ struct ChildHead: View {
         return Text("\(antennaLine)\(faceLine)\(bodyLine)")
     }
 
+    /// Codex baby: no mixed-font composition needed (every glyph is native to the base critter
+    /// font) — cowlick `"  ~"`, mouthless angle face `⟨∂ ∂⟩`, rounded cradle base `" \_/"`.
+    private var codexChildFace: Text {
+        let base = TerrariumFonts.mono(15 * s)
+        let eye = CodexGlyphs.eye
+        let antennaLine = Text("  ~\n").font(base)
+        let faceLine = Text("\(CodexGlyphs.lb)\(eye) \(eye)\(CodexGlyphs.rb)").font(base)
+        let bodyLine = Text("\n \\_/").font(base)
+        return Text("\(antennaLine)\(faceLine)\(bodyLine)")
+    }
+
     var body: some View {
         let m = motion
-        childFace
+        let face = provider == .codex ? codexChildFace : childFace
+        face
             .lineSpacing(1)
             .multilineTextAlignment(.center)
             .foregroundStyle(color.opacity(0.75))
@@ -175,13 +211,22 @@ struct ChildHead: View {
 /// One-line compact face for menu-bar rows.
 struct CritterRowGlyph: View {
     let color: Color
+    var provider: AgentProvider = .claude
     var body: some View {
         let base = TerrariumFonts.mono(11)
-        let glyph = FaceGlyphs.supportsMathGlyphs ? (TerrariumFonts.faceGlyphFont(11) ?? base) : base
-        let e = FaceGlyphs.empty, u = FaceGlyphs.union
-        func b(_ s: String) -> Text { Text(s).font(base) }
-        func g(_ s: String) -> Text { Text(s).font(glyph) }
-        return Text("\(b("{"))\(g(e))\(g(u))\(g(e))\(b("}"))")
+        let face: Text
+        switch provider {
+        case .claude:
+            let glyph = FaceGlyphs.supportsMathGlyphs ? (TerrariumFonts.faceGlyphFont(11) ?? base) : base
+            let e = FaceGlyphs.empty, u = FaceGlyphs.union
+            func b(_ s: String) -> Text { Text(s).font(base) }
+            func g(_ s: String) -> Text { Text(s).font(glyph) }
+            face = Text("\(b("{"))\(g(e))\(g(u))\(g(e))\(b("}"))")
+        case .codex:
+            let eye = CodexGlyphs.eye
+            face = Text("\(CodexGlyphs.lb)\(eye)\(CodexGlyphs.mouth)\(eye)\(CodexGlyphs.rb)").font(base)
+        }
+        return face
             .foregroundStyle(color)
             .fixedSize()
             .accessibilityHidden(true)

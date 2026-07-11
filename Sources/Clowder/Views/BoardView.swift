@@ -182,12 +182,12 @@ struct BoardView: View {
                     .font(TerrariumFonts.mono(11)).foregroundStyle(palette.graphite)
                     .frame(width: 20, alignment: .leading)
             }
-            .help("How far back to show sleeping Claudes")
+            .help("How far back to show sleeping agents")
             Toggle(isOn: $store.hideStaleSleepers) {
                 Text("hide sleeping").font(TerrariumFonts.mono(10)).foregroundStyle(palette.faint)
             }
             .toggleStyle(.switch).controlSize(.mini).tint(palette.indigo)
-            .help("Hide Claudes idle longer than \(days) day\(days == 1 ? "" : "s") — even inside a live environment")
+            .help("Hide agents idle longer than \(days) day\(days == 1 ? "" : "s") — even inside a live environment")
         }
         .overlay(alignment: .trailing) {
             Rectangle().fill(palette.line).frame(width: 1, height: 34).offset(x: 9)
@@ -258,11 +258,11 @@ struct BoardView: View {
         ScrollView(.vertical) {
             VStack(alignment: .leading, spacing: 18) {
                 if !store.hasLoaded {
-                    centered { ProgressView().controlSize(.small); Text("gathering your Claudes…").font(TerrariumFonts.mono(11)).foregroundStyle(palette.faint) }
+                    centered { ProgressView().controlSize(.small); Text("gathering your agents…").font(TerrariumFonts.mono(11)).foregroundStyle(palette.faint) }
                 } else if store.board.parentGroups.isEmpty && store.board.asleepEnvs.isEmpty {
-                    centered { CritterView(status: .asleep, color: palette.faint, scale: 1.4); Text("No Claudes have moved in yet.").font(TerrariumFonts.serif(15)).foregroundStyle(palette.ink); Text("Start a Claude Code session and they'll appear here.").font(TerrariumFonts.mono(11)).foregroundStyle(palette.faint) }
+                    centered { CritterView(status: .asleep, color: palette.faint, scale: 1.4); Text("No agents have moved in yet.").font(TerrariumFonts.serif(15)).foregroundStyle(palette.ink); Text("Start a Claude Code or Codex session and they'll appear here.").font(TerrariumFonts.mono(11)).foregroundStyle(palette.faint) }
                 } else if store.board.parentGroups.isEmpty {
-                    centered { Text("The terrarium is quiet.").font(TerrariumFonts.serif(15)).foregroundStyle(palette.ink); Text("No Claudes are out right now.").font(TerrariumFonts.mono(11)).foregroundStyle(palette.faint) }
+                    centered { Text("The terrarium is quiet.").font(TerrariumFonts.serif(15)).foregroundStyle(palette.ink); Text("No agents are out right now.").font(TerrariumFonts.mono(11)).foregroundStyle(palette.faint) }
                 } else {
                     // One grid per parent directory, each under a caption — so the grouping is visible.
                     VStack(alignment: .leading, spacing: 22) {
@@ -333,7 +333,7 @@ struct BoardView: View {
             } label: {
                 HStack(spacing: 6) {
                     Image(systemName: showAsleep ? "chevron.down" : "chevron.right").font(.system(size: 9, weight: .semibold))
-                    Text("sleeping · \(store.board.asleepEnvs.count) environments · \(sleepers) Claudes").font(TerrariumFonts.mono(11))
+                    Text("sleeping · \(store.board.asleepEnvs.count) environments · \(sleepers) agents").font(TerrariumFonts.mono(11))
                 }.foregroundStyle(palette.faint)
             }.buttonStyle(.plain)
             if showAsleep {

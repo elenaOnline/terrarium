@@ -85,7 +85,9 @@ struct AgentPopover: View {
 
     @ViewBuilder private var metaFooter: some View {
         let bits: [String] = {
-            var b: [String] = []
+            // Only tag the provider when it isn't the (still overwhelmingly common) Claude default —
+            // keeps an all-Claude board's popovers exactly as quiet as before.
+            var b: [String] = agent.provider == .codex ? [agent.provider.noun] : []
             if let m = agent.prettyModel { b.append(m) }
             if let e = agent.prettyEffort { b.append(e) }
             if agent.ultracode { b.append("ultracode") }

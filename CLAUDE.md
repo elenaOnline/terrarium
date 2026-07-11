@@ -1,14 +1,15 @@
 # Terrarium — project guide
 
-A lightweight SwiftUI **macOS 26 (Liquid Glass)** utility that shows the user's Claude Code agents
-("Claudes") as a calm **bento of tinted-glass "environments"**. See [README.md](README.md) for the
-product overview and `design/TERRARIUM_NOTES.md` for design decisions. (The original Claude Design
-mockup is kept locally and is not checked into the repo.)
+A lightweight SwiftUI **macOS 26 (Liquid Glass)** utility that shows the user's **Claude Code and Codex/ChatGPT**
+coding agents as a calm **bento of tinted-glass "environments"**. Both providers are read the same way (sessions
+grouped by working folder) and merged into the same environments; each `Agent` carries a `provider` (`.claude`/`.codex`)
+that only branches the critter design + open action. See [README.md](README.md) for the product overview and
+`design/TERRARIUM_NOTES.md` for design decisions. (The original Claude Design mockup is kept locally, not in the repo.)
 
 ## Core principle: read-only
-Terrarium **only reads** data under `~/.claude`. It must never write there, wrap conversations, add
-listeners, or impose structure. The only files it writes are `~/Library/Application Support/Terrarium/`
-`{names,envtints}.json`. Preserve this discipline.
+Terrarium **only reads** data under `~/.claude` **and `~/.codex`**. It must never write under either, wrap
+conversations, add listeners, or impose structure. The only files it writes are UserDefaults (appearance/filter dials,
+per-env collapse) and `~/Library/Application Support/Terrarium/{names,envtints,manuallayout}.json`. Preserve this discipline.
 
 ## Build / run / verify
 ```bash
@@ -23,9 +24,12 @@ swift run Terrarium -- --scan --verbose      # headless data dump — the fast c
   (renaming the dir was deliberately avoided). So `.build/debug/Terrarium` is the binary, `Clowder` the module.
 
 ## Layout
-- `Sources/Clowder/Data/` — read pipeline: `LiveSessionScanner` (sessions + `kill(0)` intersected with the `ps`
+- `Sources/Clowder/Data/` — read pipeline: `LiveSessionScanner` (Claude sessions + `kill(0)` intersected with the `ps`
   Claude set → no phantom pids), `ProcessEnricher`, `TranscriptReader` (**bounded head/tail** — transcripts hit tens of MB),
-  `SubagentScanner`, `AgentScanner` (orchestrator + pruned `TranscriptCache`), `NameStore`, `NameGenerator`, `AgentScannerCLI`.
+  `SubagentScanner`, `AgentScanner` (orchestrator + pruned `TranscriptCache`; appends the Codex agents before grouping),
+  `NameStore`, `NameGenerator`, `AgentScannerCLI`. Codex side (all read-only over `~/.codex`): `CodexScanner`
+  (globs `sessions/**/rollout-*.jsonl`, partitions top-level vs subagent files, merges by `cwd`), `CodexTranscriptReader`
+  (**bounded head/tail** — rollouts hit ~15 MB), `CodexLiveness` (one-shot ChatGPT.app `ps` gate).
 - `Sources/Clowder/Models/Agent.swift` — `Agent`, `Habitat` (an environment; named `Habitat` to avoid clashing
   with SwiftUI `@Environment`), `Terrarium` (snapshot). All `Sendable`.
 - `Sources/Clowder/State/` — `AgentStore` (`@MainActor`, timer refresh, coalesced, re-applies names/tints post-scan),

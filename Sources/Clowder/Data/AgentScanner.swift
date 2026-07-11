@@ -69,6 +69,7 @@ enum AgentScanner {
         config: ScanConfig = ScanConfig(),
         customNames: [String: String] = [:],
         cache: TranscriptCache? = nil,
+        codexCache: CodexTranscriptCache? = nil,
         now: Date = Date()
     ) -> Terrarium {
         let index = buildIndex()
@@ -96,6 +97,7 @@ enum AgentScanner {
 
             var agent = Agent(sessionId: session.sessionId)
             agent.pid = session.pid
+            agent.isRunning = true
             agent.defaultName = session.name
             agent.nameSource = session.nameSource
             agent.customName = customNames[session.sessionId]
@@ -143,6 +145,12 @@ enum AgentScanner {
 
         cache?.evict(keepingTranscripts: Set(index.values.map { $0.url.path }),
                      keepingSubDirs: keepSubDirs)
+
+        // Codex sessions are appended as the same provider-tagged Agent value type, right before
+        // grouping — `group()` below is provider-agnostic (keys purely on `cwd`), so a Codex session
+        // sharing a working directory with a Claude one lands in the same Habitat automatically.
+        agents.append(contentsOf: CodexScanner.scan(config: config, customNames: customNames, cache: codexCache, now: now))
+
         return Terrarium(environments: group(agents), scannedAt: now)
     }
 

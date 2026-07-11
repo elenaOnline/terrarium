@@ -95,6 +95,7 @@ final class AgentStore: ObservableObject {
     let tintStore = EnvTintStore()
     private let manualStore = ManualLayoutStore()
     private let cache = TranscriptCache()
+    private let codexCache = CodexTranscriptCache()
     private var timer: Timer?
     private var isScanning = false
     private var needsRefresh = false
@@ -177,8 +178,9 @@ final class AgentStore: ObservableObject {
         let names = nameStore.snapshot()
         let cfg = config
         let cache = self.cache
+        let codexCache = self.codexCache
         var snapshot = await Task.detached(priority: .userInitiated) {
-            AgentScanner.scan(config: cfg, customNames: names, cache: cache)
+            AgentScanner.scan(config: cfg, customNames: names, cache: cache, codexCache: codexCache)
         }.value
         snapshot = decorate(snapshot)
 
