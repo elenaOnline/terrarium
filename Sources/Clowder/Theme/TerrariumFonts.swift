@@ -108,3 +108,27 @@ enum FaceGlyphs {
         return true
     }()
 }
+
+/// The Codex faces, resolved once against the CRITTER (Departure Mono) font's *own* coverage — not a
+/// substitution font. Verified: Departure Mono natively contains all five Codex scalars (angle
+/// brackets, partial-derivative, approx, infinity) that it lacks for Claude's ∅/∪, so the Codex face
+/// composes as a single base-font `Text` with no Menlo mixing. Falls back to pure ASCII (`<`, `>`,
+/// `o`, `~`, `=`) if the bundled font is ever missing.
+enum CodexGlyphs {
+    static let lb: String = supportsCodexGlyphs ? "⟨" : "<"
+    static let rb: String = supportsCodexGlyphs ? "⟩" : ">"
+    static let eye: String = supportsCodexGlyphs ? "∂" : "o"
+    static let mouth: String = supportsCodexGlyphs ? "≈" : "~"
+    static let sleepMouth: String = supportsCodexGlyphs ? "∞" : "="
+
+    static let supportsCodexGlyphs: Bool = {
+        let font = TerrariumFonts.critterNSFont(12)
+        let ct = font as CTFont
+        for scalar: UnicodeScalar in ["\u{27E8}", "\u{27E9}", "\u{2202}", "\u{2248}", "\u{221E}"] {
+            var chars = Array(String(scalar).utf16)
+            var glyphs = [CGGlyph](repeating: 0, count: chars.count)
+            if !CTFontGetGlyphsForCharacters(ct, &chars, &glyphs, chars.count) || glyphs.contains(0) { return false }
+        }
+        return true
+    }()
+}

@@ -1,15 +1,17 @@
 # Terrarium 🌿
 
-*A glass enclosure for your Claudes.*
+*A glass enclosure for your coding agents.*
 
-Terrarium is a lightweight SwiftUI utility for macOS 26 that shows your Claude Code agents
-("Claudes") as a calm **bento of tinted-glass environments** — which ones are running, where they
-live, and what they're working on. Each Claude is a little ASCII creature (`\*/ {∅∪∅} |_|`) living
-communally inside the environment (project/repo/folder) it works in.
+Terrarium is a lightweight SwiftUI utility for macOS 26 that shows your **Claude Code and Codex/ChatGPT**
+agents as a calm **bento of tinted-glass environments** — which ones are running, where they live, and
+what they're working on. Each agent is a little ASCII creature living communally inside the environment
+(project/repo/folder) it works in — Claudes are a discrete set-theory species (`\*/ {∅∪∅} |_|`), Codex
+agents a continuous-analysis one (`~*~ ⟨∂≈∂⟩ /_\`) — grouped side by side by the folder they share.
 
 It is **strictly read-only**. It never wraps your conversations, adds listeners, or imposes any
-structure — it just reads what already exists under `~/.claude`. The only files it writes are its own
-`names.json` (nicknames) and `envtints.json` (per-environment colors).
+structure — it just reads what already exists under `~/.claude` and `~/.codex`. The only files it writes
+are its own preferences plus `names.json` (nicknames), `envtints.json` (colors), and `manuallayout.json`
+(hand-arranged board layout).
 
 ## What it reads (all pre-existing, read-only)
 

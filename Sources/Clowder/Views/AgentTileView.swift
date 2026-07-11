@@ -69,7 +69,11 @@ struct AgentTileView: View {
         .contextMenu {
             Button("Rename") { isEditing = true }
             Button("Reveal in Finder") { AgentActions.revealFolder(agent.cwd) }
-            if agent.isRunning { Button("Open in Claude") { AgentActions.open(agent, openURL: openURL) } }
+            if agent.isRunning && agent.provider == .claude {
+                Button("Open in Claude") {
+                    AgentActions.open(agent, openURL: openURL)
+                }
+            }
             Divider()
             Button("Copy Folder Path") { AgentActions.copy(agent.cwd) }
             Button("Copy Session ID") { AgentActions.copy(agent.sessionId) }
@@ -95,7 +99,7 @@ struct AgentTileView: View {
     @ViewBuilder
     private func tileContent(time: Double?) -> some View {
         VStack(spacing: 8) {
-            CritterView(status: status, color: color, seed: Bounce.seed(agent.sessionId), time: time)
+            CritterView(status: status, color: color, seed: Bounce.seed(agent.sessionId), time: time, provider: agent.provider)
                 .frame(height: 54)
                 .contentShape(Rectangle())
                 // Tap toggles selection (opens/closes the detail drawer) — it never launches Claude;
@@ -127,7 +131,7 @@ struct AgentTileView: View {
     private func kidRow(time: Double?) -> some View {
         HStack(spacing: 7) {
             ForEach(Array(liveKids.prefix(4))) { sub in
-                ChildHead(color: color, seed: Bounce.seed(sub.id), time: time)
+                ChildHead(color: color, seed: Bounce.seed(sub.id), time: time, provider: sub.provider)
             }
             if liveKids.count > 4 {
                 Text("+\(liveKids.count - 4)").font(TerrariumFonts.mono(9)).foregroundStyle(palette.faint)

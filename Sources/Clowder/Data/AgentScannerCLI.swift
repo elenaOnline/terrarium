@@ -16,7 +16,7 @@ enum AgentScannerCLI {
             for agent in env.agents {
                 let dot = agent.isRunning ? "▸" : " "
                 let running = agent.isRunning ? "RUNNING" : "idle"
-                var meta: [String] = [running]
+                var meta: [String] = [agent.provider.noun, running]
                 if let m = agent.prettyModel { meta.append(m) }
                 if let e = agent.prettyEffort { meta.append(e) }
                 if agent.ultracode { meta.append("ultracode") }

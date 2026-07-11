@@ -1,5 +1,26 @@
 import Foundation
 
+/// Which coding-agent product a session belongs to. Claude Code and Codex sessions are merged into
+/// the same habitats; this tags each `Agent`/`Subagent` so provider-specific rendering (critter shape,
+/// open action) can branch without otherwise treating them differently.
+enum AgentProvider: String, Sendable, Hashable {
+    case claude, codex
+
+    /// A short capitalized noun for display ("Claude", "Codex").
+    var noun: String {
+        switch self {
+        case .claude: return "Claude"
+        case .codex: return "Codex"
+        }
+    }
+
+    /// Derives the provider from a (possibly namespaced) session id — Codex ids are prefixed
+    /// `codex:`, everything else is a Claude session.
+    static func from(id: String) -> AgentProvider {
+        id.hasPrefix("codex:") ? .codex : .claude
+    }
+}
+
 /// A file the agent recently touched, pulled from transcript tool calls.
 struct RecentFile: Identifiable, Hashable, Sendable {
     enum Kind: String, Sendable { case edit, write, read, notebook }
@@ -24,6 +45,7 @@ struct Subagent: Identifiable, Hashable, Sendable {
     var id: String
     var label: String?
     var lastActivity: Date?
+    var provider: AgentProvider = .claude
 }
 
 /// One Claude Code session — a Claude living in the terrarium.
@@ -34,9 +56,21 @@ struct Agent: Identifiable, Hashable, Sendable {
     /// Placeholder cwd for a just-started agent that hasn't reported a working directory yet.
     static let unknownLocation = "(starting up)"
 
+    /// Which product this session belongs to (Claude Code vs. Codex). Defaults to `.claude` so every
+    /// existing construction site (which never sets this) keeps producing Claude agents unchanged.
+    var provider: AgentProvider = .claude
+
     // Presence
     var pid: Int32?
-    var isRunning: Bool { pid != nil }
+    /// Stored rather than derived: Claude sets this from its `kill(0)`-verified live-process scan,
+    /// Codex sets it from its own mtime + ps-gate liveness model — `pid` alone can't express that.
+    var isRunning: Bool = false
+
+    /// `sessionId` with a leading `codex:` namespace prefix stripped for display; copy actions should
+    /// still use the full `sessionId` so it stays a stable, collision-proof key.
+    var displaySessionId: String {
+        sessionId.hasPrefix("codex:") ? String(sessionId.dropFirst("codex:".count)) : sessionId
+    }
 
     // Identity / naming
     var defaultName: String?
